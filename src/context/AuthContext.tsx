@@ -8,17 +8,22 @@ import {
     ReactNode,
     useEffect,
 } from "react";
-import { AuthState } from "@/types";
+import {
+    signInWithEmailAndPassword,
+    signOut,
+    onAuthStateChanged,
+    User,
+} from "firebase/auth";
+import { auth } from "@/lib/firebase";
 
-/** Credenciales hardcodeadas del administrador */
-const ADMIN_CREDENTIALS = {
-    username: "admin",
-    password: "123456",
-};
+interface AuthState {
+    isAuthenticated: boolean;
+    user: string | null;
+}
 
 interface AuthContextType extends AuthState {
-    login: (username: string, password: string) => boolean;
-    logout: () => void;
+    login: (email: string, password: string) => Promise<boolean>;
+    logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -28,37 +33,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: false,
         user: null,
     });
+    const [initialized, setInitialized] = useState(false);
 
-    // Verificar si ya hay una sesión guardada al cargar
+    // Escucha los cambios de sesión de Firebase Auth
     useEffect(() => {
-        const saved = localStorage.getItem("auth");
-        if (saved) {
-            try {
-                const parsed = JSON.parse(saved);
-                setAuthState(parsed);
-            } catch {
-                localStorage.removeItem("auth");
+        const unsubscribe = onAuthStateChanged(auth, (firebaseUser: User | null) => {
+            if (firebaseUser) {
+                setAuthState({
+                    isAuthenticated: true,
+                    user: firebaseUser.email,
+                });
+            } else {
+                setAuthState({ isAuthenticated: false, user: null });
             }
-        }
+            setInitialized(true);
+        });
+        return () => unsubscribe();
     }, []);
 
-    const login = useCallback((username: string, password: string): boolean => {
-        if (
-            username === ADMIN_CREDENTIALS.username &&
-            password === ADMIN_CREDENTIALS.password
-        ) {
-            const newState: AuthState = { isAuthenticated: true, user: username };
-            setAuthState(newState);
-            localStorage.setItem("auth", JSON.stringify(newState));
+    const login = useCallback(async (email: string, password: string): Promise<boolean> => {
+        try {
+            await signInWithEmailAndPassword(auth, email, password);
             return true;
+        } catch {
+            return false;
         }
-        return false;
     }, []);
 
-    const logout = useCallback(() => {
-        setAuthState({ isAuthenticated: false, user: null });
-        localStorage.removeItem("auth");
+    const logout = useCallback(async (): Promise<void> => {
+        await signOut(auth);
     }, []);
+
+    // No renderiza hijos hasta saber el estado de autenticación
+    if (!initialized) return null;
 
     return (
         <AuthContext.Provider value={{ ...authState, login, logout }}>

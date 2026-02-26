@@ -33,7 +33,7 @@ export default function ComprasPage() {
     const [abonoError, setAbonoError] = useState("");
     const abonoEntry = entries.find((e) => e.id === abonoEntryId);
 
-    const handleAbonoConfirm = () => {
+    const handleAbonoConfirm = async () => {
         const amount = parseFloat(abonoAmount);
         if (!abonoAmount || isNaN(amount) || amount <= 0) {
             setAbonoError("Ingrese un monto válido");
@@ -43,7 +43,7 @@ export default function ComprasPage() {
             setAbonoError(`El abono no puede superar el saldo pendiente ($${abonoEntry.pendingBalance.toLocaleString()})`);
             return;
         }
-        updateEntryPayment(abonoEntryId!, amount);
+        await updateEntryPayment(abonoEntryId!, amount);
         setAbonoEntryId(null);
         setAbonoAmount("");
         setAbonoError("");
@@ -95,11 +95,11 @@ export default function ComprasPage() {
     };
 
     /** Manejar envío */
-    const handleSubmit = (e: FormEvent) => {
+    const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
         if (!validate()) return;
 
-        addEntry({
+        await addEntry({
             date,
             gallons: parseFloat(gallons),
             pricePerGallon: parseFloat(pricePerGallon),

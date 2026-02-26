@@ -92,10 +92,10 @@ export default function ClientesPage() {
     };
 
     /** Enviar formulario de alta */
-    const handleSubmit = (e: FormEvent) => {
+    const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
         if (!validate()) return;
-        addClient({
+        await addClient({
             name: name.trim(),
             vehiclePlate: vehiclePlate.trim().toUpperCase(),
             phone: phone.trim(),
@@ -115,9 +115,9 @@ export default function ClientesPage() {
     };
 
     /** Guardar edición */
-    const handleEditSave = () => {
+    const handleEditSave = async () => {
         if (!validateEdit() || !editingId) return;
-        editClient(editingId, {
+        await editClient(editingId, {
             name: editName.trim(),
             vehiclePlate: editPlate.trim().toUpperCase(),
             phone: editPhone.trim(),
@@ -126,9 +126,9 @@ export default function ClientesPage() {
     };
 
     /** Eliminar con confirmación */
-    const handleDelete = (id: string, clientName: string) => {
+    const handleDelete = async (id: string, clientName: string) => {
         if (window.confirm(`¿Estás seguro de eliminar al cliente "${clientName}"?`)) {
-            deleteClient(id);
+            await deleteClient(id);
         }
     };
 

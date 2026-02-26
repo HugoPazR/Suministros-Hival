@@ -1,8 +1,3 @@
-// ============================================================
-// Layout raíz de la aplicación
-// Envuelve toda la app con los proveedores de contexto
-// ============================================================
-
 import type { Metadata } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
@@ -14,16 +9,14 @@ export const metadata: Metadata = {
         "Sistema administrativo para estación de servicio de diesel - Suministros Hival",
 };
 
-export default function RootLayout({
-    children,
-}: {
-    children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
     return (
         <html lang="es">
-            <body className="font-sans antialiased bg-gray-50 text-gray-900">
+            <body>
                 <AuthProvider>
-                    <DataProvider>{children}</DataProvider>
+                    <DataProvider>
+                        {children}
+                    </DataProvider>
                 </AuthProvider>
             </body>
         </html>

@@ -27,7 +27,7 @@ export default function VentasPage() {
     const [abonoError, setAbonoError] = useState("");
     const abonoSale = sales.find((s) => s.id === abonoSaleId);
 
-    const handleAbonoConfirm = () => {
+    const handleAbonoConfirm = async () => {
         const amount = parseFloat(abonoAmount);
         if (!abonoAmount || isNaN(amount) || amount <= 0) {
             setAbonoError("Ingrese un monto válido");
@@ -37,7 +37,7 @@ export default function VentasPage() {
             setAbonoError(`El abono no puede superar el saldo pendiente ($${abonoSale.pendingBalance.toLocaleString()})`);
             return;
         }
-        updateSalePayment(abonoSaleId!, amount);
+        await updateSalePayment(abonoSaleId!, amount);
         setAbonoSaleId(null);
         setAbonoAmount("");
         setAbonoError("");
@@ -128,7 +128,7 @@ export default function VentasPage() {
     };
 
     /** Manejar envío */
-    const handleSubmit = (e: FormEvent) => {
+    const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
         setErrorMsg("");
         if (!validate()) return;
@@ -136,7 +136,7 @@ export default function VentasPage() {
         const client = clients.find((c) => c.id === clientId);
         if (!client) return;
 
-        const result = addSale({
+        const result = await addSale({
             clientId,
             clientName: client.name,
             gallons: parseFloat(gallons),
