@@ -27,11 +27,11 @@ export default function LoginPage() {
         setError("");
         setLoading(true);
 
-        const success = await login(email, password);
-        if (success) {
+        const result = await login(email, password);
+        if (result.success) {
             router.push("/dashboard");
         } else {
-            setError("Correo o contraseña incorrectos. Intenta de nuevo.");
+            setError(result.error ?? "Correo o contraseña incorrectos. Intenta de nuevo.");
             setLoading(false);
         }
     };

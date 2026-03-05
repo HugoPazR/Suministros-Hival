@@ -12,6 +12,9 @@ import {
     GallonsBarChart,
     RevenueLineChart,
     PaymentMethodPieChart,
+    ExpenseByCategoryChart,
+    ExpensesVsRevenueChart,
+    ExpenseSourceBarChart,
 } from "@/components/DashboardCharts";
 import {
     calculateTotalRevenue,
@@ -25,7 +28,7 @@ const MONTH_NAMES = [
 ];
 
 export default function DashboardPage() {
-    const { entries, sales, stock } = useData();
+    const { entries, sales, stock, expenses } = useData();
 
     // ── Vista: "total" o "mes" ───────────────────────────────────
     const [view, setView] = useState<"total" | "mes">("total");
@@ -46,10 +49,17 @@ export default function DashboardPage() {
         return sales.filter((s) => s.date.startsWith(prefix));
     }, [view, sales, selectedYear, selectedMonth]);
 
+    const filteredExpenses = useMemo(() => {
+        if (view === "total") return expenses;
+        const prefix = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`;
+        return expenses.filter((e) => e.date.startsWith(prefix));
+    }, [view, expenses, selectedYear, selectedMonth]);
+
     // ── Métricas calculadas sobre los datos activos ──────────────
     const totalRevenue = calculateTotalRevenue(filteredSales);
     const totalCost = calculateTotalCost(filteredEntries);
     const profit = calculateProfit(filteredEntries, filteredSales);
+    const totalExpenses = filteredExpenses.reduce((s, e) => s + e.amount, 0);
 
     const gallonsBought = filteredEntries.reduce((s, e) => s + e.gallons, 0);
     const gallonsSold = filteredSales.reduce((s, e) => s + e.gallons, 0);
@@ -57,13 +67,13 @@ export default function DashboardPage() {
     // ── Años disponibles en los datos ───────────────────────────
     const availableYears = useMemo(() => {
         const years = new Set<number>();
-        [...entries, ...sales].forEach((item) => {
+        [...entries, ...sales, ...expenses].forEach((item) => {
             const y = parseInt(item.date.slice(0, 4));
             if (!isNaN(y)) years.add(y);
         });
         if (years.size === 0) years.add(now.getFullYear());
         return Array.from(years).sort((a, b) => b - a);
-    }, [entries, sales]);
+    }, [entries, sales, expenses]);
 
     return (
         <div className="space-y-6">
@@ -173,6 +183,17 @@ export default function DashboardPage() {
                         </svg>
                     }
                 />
+                <StatCard
+                    title="Total Gastos"
+                    value={`$${totalExpenses.toLocaleString()}`}
+                    subtitle={filteredExpenses.length === 1 ? "1 gasto" : `${filteredExpenses.length} gastos`}
+                    gradient="bg-gradient-to-br from-red-500 to-rose-600"
+                    icon={
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                    }
+                />
             </div>
 
             {/* Banner cuando no hay datos en el mes seleccionado */}
@@ -233,9 +254,28 @@ export default function DashboardPage() {
                                 %
                             </span>
                         </div>
+                        <div className="flex items-center justify-between p-3 rounded-xl bg-red-50">
+                            <span className="text-sm text-red-700">Total Gastos</span>
+                            <span className="font-bold text-red-700">${totalExpenses.toLocaleString()}</span>
+                        </div>
                     </div>
                 </div>
             </div>
+
+            {/* ── Gráficas de Gastos ─────────────────────────── */}
+            {filteredExpenses.length > 0 && (
+                <>
+                    <div>
+                        <h2 className="text-lg font-semibold text-gray-800 mb-1">Análisis de Gastos</h2>
+                        <p className="text-sm text-gray-400">Desglose de los gastos registrados</p>
+                    </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <ExpenseByCategoryChart expenses={filteredExpenses} />
+                        <ExpenseSourceBarChart expenses={filteredExpenses} />
+                    </div>
+                    <ExpensesVsRevenueChart sales={filteredSales} expenses={filteredExpenses} />
+                </>
+            )}
         </div>
     );
 }

@@ -1,6 +1,6 @@
 // ============================================================
 // Layout protegido para las páginas internas (Dashboard)
-// Incluye Sidebar, protección de rutas y spinner de carga Firestore
+// Incluye Sidebar, UserProvider, protección de rutas y spinner de carga
 // ============================================================
 
 "use client";
@@ -8,10 +8,13 @@
 import Sidebar from "@/components/Sidebar";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { useData } from "@/context/DataContext";
+import { useAuth } from "@/context/AuthContext";
+import { UserProvider } from "@/context/UserContext";
 
-// Componente interno que usa useData (ya dentro del provider)
+// Componente interno que usa useData y useAuth (ya dentro de los providers)
 function DashboardContent({ children }: { children: React.ReactNode }) {
     const { stock, loading } = useData();
+    const { userProfile, isAdmin } = useAuth();
 
     if (loading) {
         return (
@@ -35,6 +38,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         );
     }
 
+    // Inicial del nombre del usuario
+    const initials = userProfile?.name
+        ? userProfile.name.slice(0, 1).toUpperCase()
+        : "U";
+
     return (
         <div className="flex min-h-screen bg-gray-50">
             <Sidebar />
@@ -47,10 +55,10 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                         <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-50 border border-gray-200">
                             <div
                                 className={`w-2.5 h-2.5 rounded-full ${stock.currentStock > 1000
-                                        ? "bg-emerald-500"
-                                        : stock.currentStock > 500
-                                            ? "bg-amber-500"
-                                            : "bg-red-500"
+                                    ? "bg-emerald-500"
+                                    : stock.currentStock > 500
+                                        ? "bg-amber-500"
+                                        : "bg-red-500"
                                     } animate-pulse`}
                             />
                             <span className="text-sm font-medium text-gray-600">
@@ -62,9 +70,27 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                             </span>
                         </div>
 
-                        {/* Avatar admin */}
-                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary-600 to-black flex items-center justify-center text-white text-sm font-bold">
-                            A
+                        {/* Info del usuario */}
+                        <div className="flex items-center gap-2">
+                            {/* Badge de rol */}
+                            <span
+                                className={`hidden sm:block px-2.5 py-1 rounded-lg text-xs font-semibold ${isAdmin
+                                    ? "bg-primary-50 text-primary-700 border border-primary-200"
+                                    : "bg-gray-100 text-gray-600 border border-gray-200"
+                                    }`}
+                            >
+                                {isAdmin ? "Admin" : "Usuario"}
+                            </span>
+
+                            {/* Nombre + Avatar */}
+                            <div className="flex items-center gap-2">
+                                <span className="hidden md:block text-sm text-gray-600 font-medium">
+                                    {userProfile?.name ?? "Usuario"}
+                                </span>
+                                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary-600 to-black flex items-center justify-center text-white text-sm font-bold">
+                                    {initials}
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </header>
@@ -76,7 +102,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     );
 }
 
-// Layout principal — solo envuelve con ProtectedRoute
+// Layout principal — envuelve con ProtectedRoute y UserProvider
 export default function DashboardLayout({
     children,
 }: {
@@ -84,7 +110,9 @@ export default function DashboardLayout({
 }) {
     return (
         <ProtectedRoute>
-            <DashboardContent>{children}</DashboardContent>
+            <UserProvider>
+                <DashboardContent>{children}</DashboardContent>
+            </UserProvider>
         </ProtectedRoute>
     );
 }

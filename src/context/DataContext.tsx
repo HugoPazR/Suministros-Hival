@@ -19,7 +19,7 @@ import {
     orderBy,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Client, ProductEntry, Sale, StockState, PaymentMethod, PaymentType } from "@/types";
+import { Client, ProductEntry, Sale, StockState, PaymentMethod, PaymentType, Expense, ExpenseCategory, ExpenseSource } from "@/types";
 import {
     calculateStock,
     calculateTotal,
@@ -52,6 +52,12 @@ interface DataContextType {
     }) => Promise<void>;
     updateEntryPayment: (id: string, abono: number) => Promise<void>;
 
+    // Gastos
+    expenses: Expense[];
+    addExpense: (expense: Omit<Expense, "id" | "createdAt">) => Promise<void>;
+    editExpense: (id: string, data: Omit<Expense, "id" | "createdAt">) => Promise<void>;
+    deleteExpense: (id: string) => Promise<void>;
+
     // Ventas
     addSale: (sale: {
         clientId: string;
@@ -64,6 +70,17 @@ interface DataContextType {
         date: string;
     }) => Promise<{ success: boolean; error?: string }>;
     updateSalePayment: (id: string, abono: number) => Promise<void>;
+    editSale: (id: string, data: {
+        clientId: string;
+        clientName: string;
+        gallons: number;
+        pricePerGallon: number;
+        paymentMethod: PaymentMethod;
+        paymentType: PaymentType;
+        amountPaid: number;
+        date: string;
+    }) => Promise<{ success: boolean; error?: string }>;
+    deleteSale: (id: string) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
@@ -72,6 +89,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const [clients, setClients] = useState<Client[]>([]);
     const [entries, setEntries] = useState<ProductEntry[]>([]);
     const [sales, setSales] = useState<Sale[]>([]);
+    const [expenses, setExpenses] = useState<Expense[]>([]);
     const [loading, setLoading] = useState(true);
 
     // Calcular stock dinámicamente
@@ -114,11 +132,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
             }
         );
 
+        const unsubExpenses = onSnapshot(
+            query(collection(db, "expenses"), orderBy("createdAt", "asc")),
+            (snapshot) => {
+                const data = snapshot.docs.map((doc) => ({
+                    id: doc.id,
+                    ...doc.data(),
+                })) as Expense[];
+                setExpenses(data);
+            }
+        );
+
         // Limpiar listeners al desmontar
         return () => {
             unsubClients();
             unsubEntries();
             unsubSales();
+            unsubExpenses();
         };
     }, []);
 
@@ -229,6 +259,65 @@ export function DataProvider({ children }: { children: ReactNode }) {
         });
     }, [sales]);
 
+    const editSale = useCallback(async (id: string, data: {
+        clientId: string;
+        clientName: string;
+        gallons: number;
+        pricePerGallon: number;
+        paymentMethod: PaymentMethod;
+        paymentType: PaymentType;
+        amountPaid: number;
+        date: string;
+    }): Promise<{ success: boolean; error?: string }> => {
+        const currentSale = sales.find((s) => s.id === id);
+        if (!currentSale) return { success: false, error: "Venta no encontrada" };
+
+        // Validar stock: liberar los galones de la venta original antes de validar
+        const gallonDiff = data.gallons - currentSale.gallons;
+        const currentStock = calculateStock(entries, sales);
+        if (gallonDiff > 0 && gallonDiff > currentStock.currentStock) {
+            return {
+                success: false,
+                error: `Stock insuficiente. Disponible: ${currentStock.currentStock} galones extra.`,
+            };
+        }
+
+        const total = calculateTotal(data.gallons, data.pricePerGallon);
+        const amountPaid = data.paymentType === "total" ? total : data.amountPaid;
+        const pendingBalance = calculatePendingBalance(total, amountPaid);
+
+        await updateDoc(doc(db, "sales", id), {
+            ...data,
+            total,
+            amountPaid,
+            pendingBalance,
+            paymentStatus: pendingBalance > 0 ? "pendiente" : "pagado",
+        });
+
+        return { success: true };
+    }, [entries, sales]);
+
+    const deleteSale = useCallback(async (id: string) => {
+        await deleteDoc(doc(db, "sales", id));
+    }, [sales]);
+
+    // ── Operaciones de Gastos ───────────────────────────────
+
+    const addExpense = useCallback(async (data: Omit<Expense, "id" | "createdAt">) => {
+        await addDoc(collection(db, "expenses"), {
+            ...data,
+            createdAt: new Date().toISOString(),
+        });
+    }, []);
+
+    const editExpense = useCallback(async (id: string, data: Omit<Expense, "id" | "createdAt">) => {
+        await updateDoc(doc(db, "expenses", id), { ...data });
+    }, []);
+
+    const deleteExpense = useCallback(async (id: string) => {
+        await deleteDoc(doc(db, "expenses", id));
+    }, []);
+
     return (
         <DataContext.Provider
             value={{
@@ -244,6 +333,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
                 updateEntryPayment,
                 addSale,
                 updateSalePayment,
+                editSale,
+                deleteSale,
+                expenses,
+                addExpense,
+                editExpense,
+                deleteExpense,
             }}
         >
             {children}

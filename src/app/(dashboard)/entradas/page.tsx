@@ -4,7 +4,8 @@ import { useState, FormEvent } from "react";
 import { useData } from "@/context/DataContext";
 import { PaymentMethod, PaymentType } from "@/types";
 
-const today = new Date().toISOString().split("T")[0];
+/** Fecha actual en zona horaria Colombia (America/Bogota, UTC-5) */
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
 const TRUCK_PLATE_REGEX = /^[A-Z]{3}-\d{3}$/;
 
 function formatPlate(raw: string): string {
